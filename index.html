@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Generador Nota de Remisión</title>
+<style>
+  body{font-family: Arial, sans-serif; margin:20px; color:#333}
+  .col{display:inline-block; vertical-align:top; margin-right:20px}
+  label{display:block;margin:6px 0;font-weight:bold}
+  input, textarea{width:300px;padding:6px;margin-bottom:8px}
+  #canvas{border:1px solid #ccc; display:block; margin-top:12px}
+  button{padding:10px 14px;margin-right:8px}
+</style>
+</head>
+<body>
+<h2>Generador Nota de Remisión</h2>
+
+<div class="col">
+  <label>Folio</label><input id="folio" value="1994">
+  <label>Nombre</label><input id="nombre" value="">
+  <label>Ciudad</label><input id="ciudad" value="">
+  <label>Fecha</label><input id="fecha" value="">
+  <label>Observaciones</label><textarea id="obs" rows="3"></textarea>
+</div>
+
+<div class="col">
+  <label>Fila 1 - Cantidad | Descripción | Valor unitario</label>
+  <input id="i1" placeholder="ej: 2 | Rosas rojas 12 tallos | 120">
+  <label>Fila 2</label><input id="i2" placeholder="">
+  <label>Fila 3</label><input id="i3" placeholder="">
+  <label>Fila 4</label><input id="i4" placeholder="">
+</div>
+
+<div style="clear:both"></div>
+<button id="generar">Generar imagen</button>
+<button id="descargar" disabled>Descargar PNG</button>
+
+<canvas id="canvas" width="1240" height="1754"></canvas>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const accent = '#c50057';
+
+function drawTemplate(){
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 6;
+
+  // Header title
+  ctx.fillStyle = accent;
+  ctx.font = '72px serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('NOTA DE', canvas.width/2, 110);
+  ctx.fillText('REMISIÓN', canvas.width/2, 190);
+
+  // Folio box
+  ctx.strokeRect(920,40,300,130);
+  ctx.font='36px sans-serif';
+  ctx.textAlign='left';
+  ctx.fillText('FOLIO', 940,80);
+  ctx.font='30px sans-serif';
+  ctx.fillText('No. ' + document.getElementById('folio').value, 940,120);
+
+  // Logo placeholder
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.ellipse(130,120,80,70,0,0,Math.PI*2);
+  ctx.stroke();
+
+  ctx.font='28px sans-serif';
+  ctx.fillText('MERCADO FLORA',60,220);
+  ctx.fillText('MAYORISTA',80,250);
+
+  // Name/City/Date boxes
+  ctx.lineWidth = 4;
+  ctx.strokeRect(40,240,1180,70);
+  ctx.fillText('NOMBRE:',60,290);
+  ctx.strokeRect(760,240,460,70);
+  ctx.fillText('FECHA',900,290);
+
+  ctx.strokeRect(40,320,1180,70);
+  ctx.fillText('CIUDAD:',60,370);
+
+  // Table header
+  const top = 420;
+  ctx.fillStyle = accent;
+  ctx.fillRect(40,top,1140,60);
+  ctx.fillStyle = '#fff';
+  ctx.font='28px sans-serif';
+  ctx.textAlign='left';
+  ctx.fillText('CANTIDAD', 60, top+38);
+  ctx.fillText('DESCRIPCIÓN', 220, top+38);
+  ctx.fillText('VALOR UNITARIO', 820, top+38);
+  ctx.fillText('IMPORTE', 1000, top+38);
+
+  // Columns
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(220,top); ctx.lineTo(220, top+60*13); // col1
+  ctx.moveTo(820,top); ctx.lineTo(820, top+60*13); // col2
+  ctx.moveTo(980,top); ctx.lineTo(980, top+60*13); // col3
+  ctx.stroke();
+
+  // Rows
+  let y = top+60;
+  ctx.lineWidth = 2;
+  for(let i=0;i<12;i++){
+    ctx.beginPath();
+    ctx.moveTo(40,y); ctx.lineTo(1180,y);
+    ctx.stroke();
+    y += 60;
+  }
+
+  // Totals box
+  ctx.strokeRect(820, y+10, 400, 180);
+  ctx.font='26px sans-serif';
+  ctx.fillStyle = accent;
+  ctx.fillText('SUBTOTAL', 840, y+50);
+  ctx.fillText('IMPUESTOS', 840, y+100);
+  ctx.fillText('TOTAL', 840, y+150);
+
+  // Observations box
+  ctx.strokeRect(40, y+220, 1180, 160);
+  ctx.fillText('OBSERVACIONES:', 60, y+260);
+
+  // Footer sample
+  ctx.font='22px sans-serif';
+  ctx.fillStyle = accent;
+  ctx.fillText('DIRECCIÓN: Calle Falcón #465 sur, Torreón, Coah.  |  TEL: 8715-73-09-81',60, canvas.height-100);
+  ctx.fillText('FACEBOOK: @MercadoFloraMayorista',60, canvas.height-70);
+}
+
+function clearAndDraw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  drawTemplate();
+}
+
+function fillFields(){
+  ctx.fillStyle = '#000';
+  ctx.font='28px sans-serif';
+  ctx.textAlign='left';
+
+  // Nombre, ciudad, fecha
+  ctx.fillText(document.getElementById('nombre').value, 120, 290);
+  ctx.fillText(document.getElementById('fecha').value, 900, 290);
+  ctx.fillText(document.getElementById('ciudad').value, 120, 370);
+
+  // Items
+  const inputs = [document.getElementById('i1').value, document.getElementById('i2').value, document.getElementById('i3').value, document.getElementById('i4').value];
+  let y = 480;
+  ctx.font='24px sans-serif';
+  inputs.forEach(line=>{
+    if(!line) { y += 60; return; }
+    // Expect format "cantidad | descripcion | valor"
+    const parts = line.split('|').map(p=>p.trim());
+    const cantidad = parts[0] || '';
+    const descripcion = parts[1] || '';
+    const valor = parts[2] || '';
+    ctx.fillText(cantidad, 60, y);
+    // wrap description if long
+    const maxWidth = 560;
+    wrapText(ctx, descripcion, 220, y, maxWidth, 24);
+    ctx.fillText(valor, 840, y);
+    // importe = cantidad * valor (try numeric)
+    let importe = '';
+    const cnum = parseFloat(cantidad.replace(',',''));
+    const vnum = parseFloat(valor.replace(',',''));
+    if(!isNaN(cnum) && !isNaN(vnum)) importe = (cnum * vnum).toFixed(2);
+    ctx.fillText(importe, 1000, y);
+    y += 60;
+  });
+
+  // Observaciones
+  ctx.font='22px sans-serif';
+  wrapText(ctx, document.getElementById('obs').value, 60, y+40, 1060, 26);
+}
+
+function wrapText(ctx, text, x, y, maxWidth, lineHeight){
+  const words = text.split(' ');
+  let line = '';
+  for(let n=0;n<words.length;n++){
+    const testLine = line + words[n] + ' ';
+    const metrics = ctx.measureText(testLine);
+    if(metrics.width > maxWidth && n>0){
+      ctx.fillText(line, x, y);
+      line = words[n] + ' ';
+      y += lineHeight;
+    } else {
+      line = testLine;
+    }
+  }
+  ctx.fillText(line, x, y);
+}
+
+document.getElementById('generar').addEventListener('click', ()=>{
+  clearAndDraw();
+  fillFields();
+  document.getElementById('descargar').disabled = false;
+});
+
+document.getElementById('descargar').addEventListener('click', ()=>{
+  const a = document.createElement('a');
+  a.href = canvas.toDataURL('image/png');
+  a.download = 'nota_remision.png';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+});
+
+// Draw initial template
+drawTemplate();
+</script>
+</body>
+</html>
